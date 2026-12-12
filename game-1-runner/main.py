@@ -1,5 +1,6 @@
 import pygame
 from sys import exit
+from random import randint, choice
 
 pygame.init()
 screen = pygame.display.set_mode((800, 400))
@@ -14,7 +15,8 @@ sky_surface = pygame.image.load("graphics/Sky.png").convert()
 ground_surface = pygame.image.load("graphics/ground.png").convert()
 
 snail_surface = pygame.image.load("graphics/snail/snail1.png").convert_alpha()
-snail_rect = snail_surface.get_rect(bottomright=(600, 300))
+fly_surface = pygame.image.load("graphics/Fly/Fly1.png").convert_alpha()
+obstacle_rect_list = []
 
 player_surface = pygame.image.load("graphics/Player/player_walk_1.png").convert_alpha()
 player_rect = player_surface.get_rect(midbottom=(80, 300))
@@ -23,6 +25,9 @@ player_gravity = 0
 gameover_text = test_font.render("Game Over - Tekan Spasi", False, "White")
 gameover_rect = gameover_text.get_rect(center=(400, 200))
 
+obstacle_timer = pygame.USEREVENT + 1
+pygame.time.set_timer(obstacle_timer, 1500)
+
 
 def display_score():
     current_time = (pygame.time.get_ticks() - start_time) // 1000
@@ -30,6 +35,26 @@ def display_score():
     score_rect = score_surface.get_rect(center=(400, 50))
     screen.blit(score_surface, score_rect)
     return current_time
+
+
+def obstacle_movement(obstacle_list):
+    if obstacle_list:
+        for obstacle_rect in obstacle_list:
+            obstacle_rect.x -= 5
+            if obstacle_rect.bottom == 300:
+                screen.blit(snail_surface, obstacle_rect)
+            else:
+                screen.blit(fly_surface, obstacle_rect)
+        return [o for o in obstacle_list if o.x > -100]
+    return []
+
+
+def collisions(player, obstacles):
+    if obstacles:
+        for obstacle_rect in obstacles:
+            if player.colliderect(obstacle_rect):
+                return False
+    return True
 
 
 while True:
@@ -41,10 +66,17 @@ while True:
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_SPACE and player_rect.bottom >= 300:
                     player_gravity = -20
+            if event.type == obstacle_timer:
+                if choice([True, False, False]):
+                    obstacle_rect_list.append(
+                        fly_surface.get_rect(midbottom=(randint(900, 1100), 210)))
+                else:
+                    obstacle_rect_list.append(
+                        snail_surface.get_rect(bottomright=(randint(900, 1100), 300)))
         else:
             if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
                 game_active = True
-                snail_rect.left = 800
+                obstacle_rect_list.clear()
                 player_rect.bottom = 300
                 player_gravity = 0
                 start_time = pygame.time.get_ticks()
@@ -54,10 +86,7 @@ while True:
         screen.blit(ground_surface, (0, 300))
         score = display_score()
 
-        snail_rect.x -= 4
-        if snail_rect.right <= 0:
-            snail_rect.left = 800
-        screen.blit(snail_surface, snail_rect)
+        obstacle_rect_list = obstacle_movement(obstacle_rect_list)
 
         player_gravity += 1
         player_rect.y += player_gravity
@@ -65,8 +94,7 @@ while True:
             player_rect.bottom = 300
         screen.blit(player_surface, player_rect)
 
-        if snail_rect.colliderect(player_rect):
-            game_active = False
+        game_active = collisions(player_rect, obstacle_rect_list)
     else:
         screen.fill((94, 129, 162))
         score_message = test_font.render(f"Skor kamu: {score}", False, "White")
